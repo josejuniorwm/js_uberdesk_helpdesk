@@ -1,0 +1,39 @@
+# ==========================================
+# VARIÁVEIS DE AMBIENTE (SEGURANÇA)
+# ==========================================
+# Nunca suba senhas, chaves JWT ou credenciais reais para o GitHub.
+# O arquivo .env.example (que só tem o modelo) continua sendo versionado normalmente.
+.env
+.env.local
+.env.*.local
+
+# ==========================================
+# DEPENDÊNCIAS DO NODE.JS
+# ==========================================
+# Pastas pesadas que são recriadas automaticamente pelo npm/Dockerfile
+node_modules/
+
+# ==========================================
+# ARQUIVOS DE BUILD (COMPILADOS)
+# ==========================================
+# O NestJS compila o TypeScript para JavaScript na pasta dist/
+# O Vite também gera o pacote final do React na pasta dist/
+dist/
+build/
+
+# ==========================================
+# LOGS E CACHE
+# ==========================================
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.eslintcache
+
+# ==========================================
+# SISTEMA OPERACIONAL E EDITORES
+# ==========================================
+# Arquivos ocultos gerados pelo Windows, macOS ou configurações locais do VS Code
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,91 @@
+# Orquestração dos serviços do UberDesk JS (MySQL + NestJS + React/Vite)
+
+services:
+  # ==========================================
+  # 1. BANCO DE DADOS (MySQL 8.0)
+  # ==========================================
+  mysql:
+    image: mysql:8.0
+    container_name: uberdesk_js_mysql
+    restart: unless-stopped
+    ports:
+      # Mapeia a porta do seu computador (3308) para a porta padrão interna do MySQL (3306)
+      - "${DB_PORT:-3308}:3306"
+    environment:
+      # Lê automaticamente as variáveis do arquivo .env na raiz
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      # Volume nomeado: garante que seus dados não sumam quando você derrubar o container
+      - mysql_data:/var/lib/mysql
+    networks:
+      - uberdesk_net
+    # Verifica se o MySQL realmente terminou de inicializar antes de liberar o backend
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ==========================================
+  # 2. BACKEND (API REST em NestJS)
+  # ==========================================
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: uberdesk_js_backend
+    restart: unless-stopped
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+    environment:
+      # Passa a URL de conexão do Prisma e a porta para dentro do container Node
+      DATABASE_URL: ${DATABASE_URL}
+      PORT: ${BACKEND_PORT:-3000}
+    volumes:
+      # Espelha o código do seu VS Code para dentro do container (Hot Reload)
+      - ./backend:/app
+      # Volume anônimo: protege o node_modules instalado dentro do container Linux
+      - /app/node_modules
+    depends_on:
+      mysql:
+        # Só sobe o NestJS depois que o healthcheck do MySQL ficar verde
+        condition: service_healthy
+    networks:
+      - uberdesk_net
+
+  # ==========================================
+  # 3. FRONTEND (SPA em React + Vite)
+  # ==========================================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: uberdesk_js_frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    environment:
+      # URL que o navegador vai usar para chamar a API
+      VITE_API_URL: ${VITE_API_URL}
+    volumes:
+      # Espelha o código React para atualizar a tela instantaneamente ao salvar
+      - ./frontend:/app
+      # Protege o node_modules do frontend dentro do container
+      - /app/node_modules
+    depends_on:
+      - backend
+    networks:
+      - uberdesk_net
+
+# ==========================================
+# VOLUMES E REDES
+# ==========================================
+volumes:
+  mysql_data:
+
+networks:
+  uberdesk_net:
+    driver: bridge
