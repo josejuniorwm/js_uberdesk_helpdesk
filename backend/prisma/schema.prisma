@@ -1,0 +1,97 @@
+// ==========================================
+// CONFIGURAÇÃO DO GERADOR E CONEXÃO
+// ==========================================
+generator client {
+  // Gera o cliente TypeScript tipado com suas tabelas e Enums
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  // Lê a variável DATABASE_URL que já configuramos no docker-compose.yml / .env
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS DE NEGÓCIO (Critério de Aceite UDJS-02)
+// ==========================================
+enum Perfil {
+  ADMIN
+  TECNICO
+  CLIENTE
+}
+
+enum Status {
+  ABERTO
+  EM_ANDAMENTO
+  CONCLUIDO
+}
+
+enum Prioridade {
+  BAIXA
+  MEDIA
+  ALTA
+}
+
+// ==========================================
+// ENTIDADES (TABELAS DO MYSQL)
+// ==========================================
+
+model Usuario {
+  id        Int      @id @default(autoincrement())
+  nome      String   @db.VarChar(120)
+  email     String   @unique @db.VarChar(150)
+  senha     String   @db.VarChar(255) // Armazena o hash Bcrypt
+  perfil    Perfil   @default(CLIENTE)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relacionamentos inversos:
+  // Como Usuario se relaciona DUAS vezes com Chamado (como Cliente e como Técnico),
+  // o Prisma exige nomear explicitamente cada relação ("ChamadosCliente" e "ChamadosTecnico").
+  chamadosAbertos    Chamado[]   @relation("ChamadosCliente")
+  chamadosAtribuidos Chamado[]   @relation("ChamadosTecnico")
+  interacoes         Interacao[]
+
+  // Mapeia o nome da tabela no MySQL para o plural em minúsculo
+  @@map("usuarios")
+}
+
+model Chamado {
+  id         Int        @id @default(autoincrement())
+  titulo     String     @db.VarChar(200)
+  descricao  String     @db.Text
+  status     Status     @default(ABERTO)
+  prioridade Prioridade @default(MEDIA)
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+
+  // Chave estrangeira obrigatória: todo chamado precisa ter um cliente autor
+  clienteId  Int        @map("cliente_id")
+  cliente    Usuario    @relation("ChamadosCliente", fields: [clienteId], references: [id])
+
+  // Chave estrangeira opcional (?): um chamado novo nasce sem técnico atribuído
+  tecnicoId  Int?       @map("tecnico_id")
+  tecnico    Usuario?   @relation("ChamadosTecnico", fields: [tecnicoId], references: [id])
+
+  // Um chamado possui várias interações (respostas/histórico)
+  interacoes Interacao[]
+
+  @@map("chamados")
+}
+
+model Interacao {
+  id        Int      @id @default(autoincrement())
+  mensagem  String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Se o chamado for deletado, suas interações são apagadas em cascata (onDelete: Cascade)
+  chamadoId Int      @map("chamado_id")
+  chamado   Chamado  @relation(fields: [chamadoId], references: [id], onDelete: Cascade)
+
+  // Autor da resposta (pode ser o Cliente, Técnico ou Admin)
+  usuarioId Int      @map("usuario_id")
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id])
+
+  @@map("interacoes")
+}
