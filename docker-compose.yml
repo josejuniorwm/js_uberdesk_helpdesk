@@ -44,6 +44,8 @@ services:
       # Passa a URL de conexão do Prisma e a porta para dentro do container Node
       DATABASE_URL: ${DATABASE_URL}
       PORT: ${BACKEND_PORT:-3000}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN}
     volumes:
       # Espelha o código do seu VS Code para dentro do container (Hot Reload)
       - ./backend:/app
